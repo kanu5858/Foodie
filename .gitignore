@@ -1,15 +1,72 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# ==========================================
+# Android & Gradle Build Artifacts
+# ==========================================
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+release/
+build/
+.gradle/
+**/build/
 local.properties
+prompt.md
+
+# ==========================================
+# Security & Sensitive Credentials (CRITICAL)
+# ==========================================
+# Keystore & signing files (never commit release keys)
+*.jks
+*.keystore
+*.p12
+*.pem
+signing.properties
+keystore.properties
+
+# Environment & Secret API Key files
+.env
+.env.*
+secrets.properties
+api_keys.properties
+
+# Firebase / Google Services (uncomment below if repo is public)
+# google-services.json
+# firebase-debug.log
+# firestore-debug.log
+# ui-debug.log
+
+# ==========================================
+# Android Studio / IntelliJ IDEA / VS Code
+# ==========================================
+*.iml
+.idea/
+!.idea/codeStyles
+!.idea/runConfigurations
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+.vscode/
+
+# ==========================================
+# Kotlin & Profiling / Logs
+# ==========================================
+*.log
+*.hprof
+*.gcno
+*.gcda
+proguard/
+mapping.txt
+
+# ==========================================
+# OS-Specific & Temp Files
+# ==========================================
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.kanu.foodie.data.local.dao.GroupCartDao
 import com.kanu.foodie.data.local.dao.MenuItemDao
@@ -29,7 +30,7 @@ import kotlinx.coroutines.launch
         GroupCartItemEntity::class,
         ScheduledOrderEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -41,6 +42,37 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun scheduledOrderDao(): ScheduledOrderDao
 
     companion object {
+        /**
+         * Removes the old plaintext password column while keeping profile data on upgrades.
+         */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS users_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        userId TEXT NOT NULL,
+                        authUid TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        address TEXT NOT NULL,
+                        country TEXT NOT NULL,
+                        zipCode TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        sex TEXT NOT NULL,
+                        languages TEXT NOT NULL,
+                        about TEXT NOT NULL
+                    )""".trimIndent()
+                )
+                db.execSQL(
+                    """INSERT INTO users_new
+                        (id, userId, authUid, name, address, country, zipCode, email, sex, languages, about)
+                        SELECT id, userId, '', name, address, country, zipCode, email, sex, languages, about
+                        FROM users""".trimIndent()
+                )
+                db.execSQL("DROP TABLE users")
+                db.execSQL("ALTER TABLE users_new RENAME TO users")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -52,6 +84,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "foodie_database"
                 )
                     .addCallback(DatabaseCallback())
+                    .addMigrations(MIGRATION_1_2)
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance

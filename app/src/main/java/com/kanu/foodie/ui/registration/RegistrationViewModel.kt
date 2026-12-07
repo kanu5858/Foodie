@@ -7,10 +7,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kanu.foodie.data.local.entity.UserEntity
+import com.kanu.foodie.data.repository.AuthRepository
+import com.kanu.foodie.data.repository.AuthResult
 import com.kanu.foodie.data.repository.FoodieRepository
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class RegistrationFormState(
@@ -34,10 +34,14 @@ data class RegistrationFormState(
     val languageError: String? = null,
     val about: String = "",
     val isSuccess: Boolean = false,
+    val isSubmitting: Boolean = false,
     val generalError: String? = null
 )
 
-class RegistrationViewModel(private val repository: FoodieRepository) : ViewModel() {
+class RegistrationViewModel(
+    private val repository: FoodieRepository,
+    private val authRepository: AuthRepository
+) : ViewModel() {
 
     var formState by mutableStateOf(RegistrationFormState())
         private set
@@ -152,7 +156,11 @@ class RegistrationViewModel(private val repository: FoodieRepository) : ViewMode
 
     fun submitRegistration(onSuccess: () -> Unit) {
         val userIdErr = validateUserId(formState.userId)
-        val passwordErr = validatePassword(formState.password)
+        val passwordErr = if (authRepository.currentUserId == null) {
+            validatePassword(formState.password)
+        } else {
+            null
+        }
         val nameErr = validateName(formState.name)
         val zipErr = validateZipCode(formState.zipCode)
         val emailErr = validateEmail(formState.email)
@@ -174,37 +182,79 @@ class RegistrationViewModel(private val repository: FoodieRepository) : ViewMode
             )
             return
         }
+        if (formState.isSubmitting) return
 
-        val languagesList = mutableListOf<String>()
-        if (formState.isEnglishChecked) languagesList.add("English")
-        if (formState.isNonEnglishChecked) languagesList.add("Non-English")
-
-        val userEntity = UserEntity(
-            userId = formState.userId,
-            password = formState.password,
-            name = formState.name,
-            address = formState.address.ifBlank { "8000 S Kirkland Ave, Chicago IL" },
-            country = formState.country,
-            zipCode = formState.zipCode,
-            email = formState.email,
-            sex = formState.sex,
-            languages = languagesList.joinToString(", "),
-            about = formState.about
-        )
+        val submittedForm = formState
+        val languages = buildList {
+            if (submittedForm.isEnglishChecked) add("English")
+            if (submittedForm.isNonEnglishChecked) add("Non-English")
+        }
+        formState = formState.copy(isSubmitting = true, generalError = null)
 
         viewModelScope.launch {
-            repository.saveUser(userEntity)
-            formState = formState.copy(isSuccess = true, generalError = null)
-            onSuccess()
+            try {
+                // Profile editing reuses the current Firebase identity; new users create one first.
+                val uid = authRepository.currentUserId ?: when (
+                    val result = authRepository.createAccount(
+                        submittedForm.email,
+                        submittedForm.password
+                    )
+                ) {
+                    is AuthResult.Success -> result.uid
+                    is AuthResult.Failure -> {
+                        formState = formState.copy(
+                            isSubmitting = false,
+                            generalError = result.message
+                        )
+                        return@launch
+                    }
+                }
+
+                val existingProfile = repository.getUserByAuthUid(uid)
+                repository.saveUser(
+                    UserEntity(
+                        id = existingProfile?.id ?: 0,
+                        userId = submittedForm.userId,
+                        authUid = uid,
+                        name = submittedForm.name,
+                        address = submittedForm.address.ifBlank {
+                            "8000 S Kirkland Ave, Chicago IL"
+                        },
+                        country = submittedForm.country,
+                        zipCode = submittedForm.zipCode,
+                        email = submittedForm.email,
+                        sex = submittedForm.sex,
+                        languages = languages.joinToString(", "),
+                        about = submittedForm.about
+                    )
+                )
+                formState = formState.copy(
+                    password = "",
+                    isSubmitting = false,
+                    isSuccess = true,
+                    generalError = null
+                )
+                onSuccess()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                formState = formState.copy(
+                    isSubmitting = false,
+                    generalError = "We couldn't save your account profile. Please try again."
+                )
+            }
         }
     }
 }
 
-class RegistrationViewModelFactory(private val repository: FoodieRepository) : ViewModelProvider.Factory {
+class RegistrationViewModelFactory(
+    private val repository: FoodieRepository,
+    private val authRepository: AuthRepository
+) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(RegistrationViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return RegistrationViewModel(repository) as T
+            return RegistrationViewModel(repository, authRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

@@ -8,7 +8,7 @@ data class UserEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val userId: String,
-    val password: String,
+    val authUid: String = "",
     val name: String,
     val address: String = "",
     val country: String,

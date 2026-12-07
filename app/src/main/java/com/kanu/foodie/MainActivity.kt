@@ -5,7 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.kanu.foodie.data.local.AppDatabase
-import com.kanu.foodie.data.repository.FoodieRepository
+import com.kanu.foodie.data.repository.FirebaseAuthRepositoryImpl
+import com.kanu.foodie.data.repository.FirebaseRealtimeCatalogRepositoryImpl
+import com.kanu.foodie.data.repository.RoomFoodieRepository
 import com.kanu.foodie.navigation.RootNavGraph
 import com.kanu.foodie.ui.theme.FoodieTheme
 
@@ -16,11 +18,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val database = AppDatabase.getDatabase(applicationContext)
-        val repository = FoodieRepository(database)
+        // Keep the data source choice at the composition root so a Firebase adapter can be swapped here.
+        val repository = RoomFoodieRepository(database)
+        val authRepository = FirebaseAuthRepositoryImpl()
+        val catalogRepository = FirebaseRealtimeCatalogRepositoryImpl()
 
         setContent {
             FoodieTheme {
-                RootNavGraph(repository = repository)
+                RootNavGraph(
+                    repository = repository,
+                    authRepository = authRepository,
+                    catalogRepository = catalogRepository,
+                )
             }
         }
     }

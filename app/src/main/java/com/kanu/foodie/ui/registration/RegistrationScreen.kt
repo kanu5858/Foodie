@@ -357,6 +357,7 @@ fun RegistrationScreen(
                     onClick = {
                         viewModel.submitRegistration(onSuccess = onNavigateToDashboard)
                     },
+                    enabled = !state.isSubmitting,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
@@ -368,7 +369,7 @@ fun RegistrationScreen(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "Register & Start Foodie",
+                            text = if (state.isSubmitting) "Creating account..." else "Register & Start Foodie",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White

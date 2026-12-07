@@ -1,6 +1,5 @@
 package com.kanu.foodie.navigation
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -18,7 +17,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kanu.foodie.data.local.entity.RestaurantEntity
+import com.kanu.foodie.data.repository.AuthRepository
 import com.kanu.foodie.data.repository.FoodieRepository
+import com.kanu.foodie.data.repository.RealtimeCatalogRepository
 import com.kanu.foodie.ui.cart.GroupCartScreen
 import com.kanu.foodie.ui.cart.GroupCartViewModel
 import com.kanu.foodie.ui.cart.GroupCartViewModelFactory
@@ -50,11 +51,17 @@ sealed class Screen(val route: String, val title: String, val icon: androidx.com
 @Composable
 fun RootNavGraph(
     repository: FoodieRepository,
+    authRepository: AuthRepository,
+    catalogRepository: RealtimeCatalogRepository,
     navController: NavHostController = rememberNavController()
 ) {
-    val lastUser by repository.getLastUser().collectAsState(initial = null)
-    val startDestination = remember(lastUser) {
-        if (lastUser != null) Screen.MainDashboard.route else Screen.Registration.route
+    // Firebase Auth persists the signed-in session; local profile presence is not authentication.
+    val startDestination = remember(authRepository.currentUserId) {
+        if (authRepository.currentUserId != null) {
+            Screen.MainDashboard.route
+        } else {
+            Screen.Registration.route
+        }
     }
 
     NavHost(
@@ -63,7 +70,7 @@ fun RootNavGraph(
     ) {
         composable(Screen.Registration.route) {
             val regViewModel: RegistrationViewModel = viewModel(
-                factory = RegistrationViewModelFactory(repository)
+                factory = RegistrationViewModelFactory(repository, authRepository)
             )
             RegistrationScreen(
                 viewModel = regViewModel,
@@ -78,6 +85,7 @@ fun RootNavGraph(
         composable(Screen.MainDashboard.route) {
             MainDashboardContainer(
                 repository = repository,
+                catalogRepository = catalogRepository,
                 onNavigateToRegistration = {
                     navController.navigate(Screen.Registration.route)
                 }
@@ -89,12 +97,15 @@ fun RootNavGraph(
 @Composable
 fun MainDashboardContainer(
     repository: FoodieRepository,
+    catalogRepository: RealtimeCatalogRepository,
     onNavigateToRegistration: () -> Unit
 ) {
     val dashboardNavController = rememberNavController()
     var selectedRestaurantForMenu by remember { mutableStateOf<RestaurantEntity?>(null) }
 
-    val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory(repository))
+    val homeViewModel: HomeViewModel = viewModel(
+        factory = HomeViewModelFactory(repository, catalogRepository)
+    )
     val groupCartViewModel: GroupCartViewModel = viewModel(factory = GroupCartViewModelFactory(repository))
     val trackingViewModel: TrackingViewModel = viewModel()
     val scheduledViewModel: ScheduledViewModel = viewModel(factory = ScheduledViewModelFactory(repository))

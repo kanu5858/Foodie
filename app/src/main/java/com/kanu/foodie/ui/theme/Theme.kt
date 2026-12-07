@@ -55,6 +55,7 @@ fun FoodieTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = FoodieShapes,
         content = content
     )
 }
